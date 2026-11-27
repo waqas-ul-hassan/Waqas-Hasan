@@ -1,0 +1,6 @@
+{
+  "name": "Rayan Cloth Center",
+  "description": "Contemporary quiet luxury apparel and architectural tailoring storefront — AW26 Architectural Ease collection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

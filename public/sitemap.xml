@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>/collections</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>/collections/new-arrivals</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>/collections/stitched</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>/collections/unstitched</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>/collections/festive</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>/collections/daily</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/track-order</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>/product/zoya-sage-lawn-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/neelum-midnight-navy-cambric-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/sadaf-deep-teal-raw-silk-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/meher-dusty-rose-chikankari-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/firoza-ice-mint-raw-silk-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/ayla-pearl-white-chiffon-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/hina-lavender-organza-unstitched-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/zarmeen-terracotta-khaddar-unstitched-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/marwa-olive-cambric-2pc-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/saira-powder-blue-lawn-2pc-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/noor-ivory-chikankari-unstitched-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/shahi-emerald-velvet-unstitched-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>/product/shab-jet-black-raw-silk-shalwar-kameez</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+</urlset>
