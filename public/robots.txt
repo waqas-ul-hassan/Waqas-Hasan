@@ -1,5 +1,32 @@
+# Brand Studio — Search Engine & AI Search Crawler Policy
+# Update Sitemap URL to your final custom domain once connected.
+
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /checkout
+Disallow: /order/
+Disallow: /wishlist
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /checkout
+Disallow: /order/
+Disallow: /wishlist
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /checkout
+Disallow: /order/
+Disallow: /wishlist
+
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /checkout
+Disallow: /order/
+Disallow: /wishlist
 
-Sitemap: /sitemap.xml
+Sitemap: https://brand-studio-waqas.vercel.app/sitemap.xml

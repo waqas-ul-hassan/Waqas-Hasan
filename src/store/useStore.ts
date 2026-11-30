@@ -79,6 +79,7 @@ interface StoreState {
   recordRecentlyViewed: (slug: string) => void;
   setCurrency: (currency: CurrencyCode) => void;
   saveOrder: (order: OrderRecord) => void;
+  updateOrder: (orderId: string, patch: Partial<OrderRecord>) => void;
   confirmCodOrder: (orderId: string) => void;
   addRestockAlert: (alert: Omit<RestockAlertRecord, 'id' | 'createdAt'>) => void;
   setVipWhatsappPhone: (phone: string) => void;
@@ -265,6 +266,13 @@ export const useStore = create<StoreState>()(
       saveOrder: (order) =>
         set((state) => ({
           orders: [order, ...state.orders].slice(0, 20),
+        })),
+
+      updateOrder: (orderId, patch) =>
+        set((state) => ({
+          orders: state.orders.map((o) =>
+            o.id === orderId ? { ...o, ...patch } : o
+          ),
         })),
 
       confirmCodOrder: (orderId) =>

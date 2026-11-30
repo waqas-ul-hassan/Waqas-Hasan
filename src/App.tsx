@@ -9,6 +9,9 @@ import { SearchOverlay } from './components/SearchOverlay';
 import { LookbookDrawer } from './components/LookbookDrawer';
 import { CinematicIntro } from './components/CinematicIntro';
 import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
+import { applyPageMetadata, generateMetadata } from './lib/seo/metadata';
+import { initAnalyticsIfConsented, trackPageView } from './lib/seo/analytics';
 import { HomePage } from './pages/HomePage';
 import { CollectionPage } from './pages/CollectionPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
@@ -16,6 +19,7 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { WishlistPage } from './pages/WishlistPage';
 import { TrackOrderPage } from './pages/TrackOrderPage';
+import { PolicyPage } from './pages/PolicyPage';
 import { AdminPage } from './pages/AdminPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { useStore } from './store/useStore';
@@ -38,42 +42,61 @@ function RouteEffects() {
 
   useEffect(() => {
     if (location.hash) {
-      const target = document.getElementById(location.hash.slice(1));
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth' });
-        return;
+      const id = location.hash.slice(1);
+      const scrollToTarget = () => {
+        const target = document.getElementById(id);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          window.dispatchEvent(new Event('scroll'));
+          return true;
+        }
+        return false;
+      };
+      if (!scrollToTarget()) {
+        const timer = window.setTimeout(scrollToTarget, 60);
+        return () => window.clearTimeout(timer);
       }
+      return;
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
+    initAnalyticsIfConsented();
+  }, []);
+
+  useEffect(() => {
     const path = location.pathname;
     if (path === '/') {
-      document.title = "Brand Studio — Women's Shalwar Kameez | Created by Waqas";
-    } else if (path.startsWith('/collections/new-arrivals')) {
-      document.title = 'New Arrivals — Shalwar Kameez | Brand Studio';
-    } else if (path.startsWith('/collections/stitched')) {
-      document.title = 'Stitched Shalwar Kameez | Brand Studio';
-    } else if (path.startsWith('/collections/unstitched')) {
-      document.title = 'Unstitched Shalwar Kameez | Brand Studio';
-    } else if (path.startsWith('/collections/festive')) {
-      document.title = 'Festive Shalwar Kameez | Brand Studio';
-    } else if (path.startsWith('/collections')) {
-      document.title = "Women's Shalwar Kameez Collection | Brand Studio";
+      applyPageMetadata(generateMetadata({ page: 'home', pathname: '/' }));
     } else if (path.startsWith('/track-order')) {
-      document.title = 'Track Your Order | Brand Studio';
+      applyPageMetadata(
+        generateMetadata({ page: 'track-order', pathname: '/track-order' })
+      );
     } else if (path.startsWith('/wishlist')) {
-      document.title = 'Saved Wishlist | Brand Studio';
+      applyPageMetadata(
+        generateMetadata({ page: 'wishlist', pathname: '/wishlist' })
+      );
     } else if (path.startsWith('/checkout')) {
-      document.title = 'Checkout | Brand Studio';
+      applyPageMetadata(
+        generateMetadata({ page: 'checkout', pathname: '/checkout' })
+      );
     } else if (path.startsWith('/admin')) {
-      document.title = 'Admin Studio | Brand Studio';
+      applyPageMetadata(generateMetadata({ page: 'admin', pathname: '/admin' }));
     } else if (path.startsWith('/order/')) {
-      document.title = 'Order Confirmation | Brand Studio';
-    } else if (!path.startsWith('/product/')) {
-      document.title = 'Page Not Found | Brand Studio';
+      const orderId = path.replace('/order/', '').split('/')[0];
+      applyPageMetadata(
+        generateMetadata({ page: 'order', pathname: path, orderId })
+      );
+    } else if (
+      !path.startsWith('/collections') &&
+      !path.startsWith('/product/') &&
+      !path.startsWith('/policies/')
+    ) {
+      applyPageMetadata(generateMetadata({ page: 'not-found', pathname: path }));
     }
+
+    trackPageView(path, document.title);
   }, [location.pathname]);
 
   return null;
@@ -97,7 +120,7 @@ export default function App() {
           <LiveRegion />
           <CinematicIntro />
 
-          <div className="min-h-screen flex flex-col bg-[#FAFAF9] text-[#141414]">
+          <div className="min-h-screen flex flex-col bg-white text-[#111111]">
             <Header />
             <main className="flex-1">
               <Routes>
@@ -106,6 +129,7 @@ export default function App() {
                 <Route path="/collections/:slug" element={<CollectionPage />} />
                 <Route path="/product/:slug" element={<ProductDetailPage />} />
                 <Route path="/track-order" element={<TrackOrderPage />} />
+                <Route path="/policies/:policySlug" element={<PolicyPage />} />
                 <Route path="/wishlist" element={<WishlistPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/order/:orderId" element={<OrderConfirmationPage />} />
@@ -118,6 +142,7 @@ export default function App() {
             <SearchOverlay />
             <LookbookDrawer />
             <FloatingWhatsAppButton />
+            <CookieConsentBanner />
           </div>
         </BrowserRouter>
       </MotionConfig>

@@ -130,6 +130,8 @@ export interface Collection {
   departmentFilter?: Department;
   wearTypeFilter?: WearType;
   onlyNewArrivals?: boolean;
+  onlyWinter?: boolean;
+  onlySale?: boolean;
 }
 
 export interface LookbookEntry {
@@ -248,6 +250,11 @@ export interface OrderRecord {
   shippingPkr: number;
   totalPkr: number;
   freeGiftIncluded: boolean;
+  emailSent?: boolean;
+  emailRecipients?: string[];
+  googleAccountEmail?: string;
+  driveInvoiceUrl?: string;
+  cloudTracked?: boolean;
 }
 
 export interface TrackingLookupResult {
@@ -283,6 +290,9 @@ export interface FilterState {
   minPricePkr?: number;
   maxPricePkr?: number;
   onlyNewArrivals?: boolean;
+  onlyWinter?: boolean;
+  onlySale?: boolean;
+  minDiscountPercent?: number;
   inStockOnly?: boolean;
   query?: string;
   sort: SortOption;

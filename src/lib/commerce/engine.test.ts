@@ -4,9 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   adminNewProductSchema,
+  BRAND_SUPPORT_EMAIL,
   BRAND_WHATSAPP_NUMBER,
   buildEffectiveCatalog,
+  buildOrderEmailText,
+  buildOrderInvoiceHtml,
   buildProductFromAdminInput,
+  buildWhatsAppCheckoutOrderUrl,
   buildWhatsAppOrderUrl,
   calculateCartTotals,
   createOrderId,
@@ -397,6 +401,59 @@ describe('Brand Studio — Commerce Engine, Promos, WhatsApp & Tracking', () => 
     assert.ok(decoded.includes('Brand Studio'));
     assert.ok(decoded.includes('BS-SK-01'));
     assert.ok(decoded.includes('https://brandstudio.example/product/zoya-sage-lawn-shalwar-kameez'));
+  });
+
+  it('builds direct WhatsApp checkout URL and email/invoice payloads including Rayantazeem5@gmail.com', () => {
+    assert.equal(BRAND_SUPPORT_EMAIL, 'Rayantazeem5@gmail.com');
+
+    const order: OrderRecord = {
+      id: 'BS-774411',
+      createdAt: '2026-11-29T12:00:00Z',
+      currency: 'PKR',
+      items: [makeCartItem(FIXTURE_PRODUCTS[0], 1)],
+      shippingAddress: {
+        email: 'fatima.client@example.com',
+        firstName: 'Fatima',
+        lastName: 'Zahra',
+        address1: 'House 14, Block C, Gulberg',
+        city: 'Lahore',
+        postalCode: '54660',
+        country: 'Pakistan',
+        phone: '+92 300 5544332',
+      },
+      shippingMethod: sampleDomestic,
+      paymentMethod: 'cod',
+      codConfirmed: false,
+      subtotalPkr: 13500,
+      bundleDiscountPkr: 0,
+      promoDiscountPkr: 0,
+      prepaidDiscountPkr: 0,
+      discountPkr: 0,
+      shippingPkr: 0,
+      totalPkr: 13500,
+      freeGiftIncluded: true,
+    };
+
+    const checkoutWa = buildWhatsAppCheckoutOrderUrl(order);
+    assert.ok(checkoutWa.startsWith('https://wa.me/971506912556?text='));
+    const decoded = decodeURIComponent(checkoutWa);
+    assert.ok(decoded.includes('BS-774411'));
+    assert.ok(decoded.includes('Rayantazeem5@gmail.com'));
+    assert.ok(decoded.includes('Fatima Zahra'));
+    assert.ok(decoded.includes('fatima.client@example.com'));
+    assert.ok(decoded.includes('+92 300 5544332'));
+    assert.ok(decoded.includes('House 14, Block C, Gulberg'));
+    assert.ok(decoded.includes('Zoya Sage Green'));
+    assert.ok(decoded.includes('Rs. 13,500'));
+
+    const emailBody = buildOrderEmailText(order);
+    assert.ok(emailBody.includes('Rayantazeem5@gmail.com'));
+    assert.ok(emailBody.includes('Fatima Zahra'));
+    assert.ok(emailBody.includes('BS-774411'));
+
+    const invoiceHtml = buildOrderInvoiceHtml(order);
+    assert.ok(invoiceHtml.includes('Rayantazeem5@gmail.com'));
+    assert.ok(invoiceHtml.includes('Brand Studio Invoice BS-774411'));
   });
 
   it('looks up order tracking by Order ID or international phone number', () => {

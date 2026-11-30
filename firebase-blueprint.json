@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Private full order document containing customer PII, shipping address, and order totals. Readable only by the order owner or verified store admin.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^BS-[A-Z0-9-]+$",
+          "description": "Unique collision-resistant Brand Studio order number."
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the authenticated customer who placed the order."
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Full customer name."
+        },
+        "customerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Customer email address."
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Customer WhatsApp or contact phone number."
+        },
+        "shippingAddressLine": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Street delivery address."
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Destination city."
+        },
+        "postalCode": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Destination postal code."
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Destination country."
+        },
+        "courierLabel": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Selected courier method label."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cod", "card", "wallet"],
+          "description": "Selected payment method."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["PKR", "USD", "GBP", "AED", "CAD"],
+          "description": "Checkout display currency."
+        },
+        "subtotalPkr": {
+          "type": "number",
+          "description": "Subtotal in PKR."
+        },
+        "discountPkr": {
+          "type": "number",
+          "description": "Total discount in PKR."
+        },
+        "shippingPkr": {
+          "type": "number",
+          "description": "Shipping fee in PKR."
+        },
+        "totalPkr": {
+          "type": "number",
+          "description": "Final grand total in PKR."
+        },
+        "itemsCount": {
+          "type": "number",
+          "description": "Total quantity of ordered suits."
+        },
+        "stage": {
+          "type": "number",
+          "enum": [1, 2, 3, 4],
+          "description": "Order lifecycle stage (1=Confirmed, 2=Atelier Tailoring/Packing, 3=Dispatched, 4=Delivered)."
+        },
+        "codConfirmed": {
+          "type": "boolean",
+          "description": "Whether COD or prepaid verification is confirmed."
+        },
+        "emailSent": {
+          "type": "boolean",
+          "description": "Whether confirmation email was dispatched."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of order creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "orderId",
+        "ownerUid",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "shippingAddressLine",
+        "city",
+        "postalCode",
+        "country",
+        "courierLabel",
+        "paymentMethod",
+        "currency",
+        "subtotalPkr",
+        "discountPkr",
+        "shippingPkr",
+        "totalPkr",
+        "itemsCount",
+        "stage",
+        "codConfirmed",
+        "emailSent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "Non-PII public live tracking record readable by exact orderId for real-time onSnapshot tracking without exposing customer email, phone, or street address.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^BS-[A-Z0-9-]+$",
+          "description": "Unique Brand Studio order number."
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the customer who placed the order."
+        },
+        "customerFirstName": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Customer first name only (no PII)."
+        },
+        "destinationCityCountry": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "City and country only (no street address)."
+        },
+        "courierLabel": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Courier service label."
+        },
+        "trackingNumber": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Live courier AWB tracking number."
+        },
+        "etaLabel": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Estimated delivery timeframe."
+        },
+        "stage": {
+          "type": "number",
+          "enum": [1, 2, 3, 4],
+          "description": "Live tracking stage (1=Confirmed, 2=Atelier Tailoring/Packing, 3=Dispatched, 4=Delivered)."
+        },
+        "statusNote": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Latest live dispatch or tailoring status note."
+        },
+        "itemsSummary": {
+          "type": "array",
+          "description": "Bounded summary list of ordered suits (max 25 entries)."
+        },
+        "giftWrap": {
+          "type": "boolean",
+          "description": "Whether complimentary gift box is included."
+        },
+        "events": {
+          "type": "array",
+          "description": "Bounded chronological live timeline events (max 15 entries)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest real-time status update."
+        }
+      },
+      "required": [
+        "orderId",
+        "ownerUid",
+        "customerFirstName",
+        "destinationCityCountry",
+        "courierLabel",
+        "trackingNumber",
+        "etaLabel",
+        "stage",
+        "statusNote",
+        "itemsSummary",
+        "giftWrap",
+        "events",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registry document identifying trusted Brand Studio administrators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin Firebase Auth UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Admin role marker."
+        }
+      },
+      "required": ["uid", "role"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Private full order records isolated to order owner and verified admin."
+    },
+    "/orderTracking/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderTracking" },
+      "description": "Non-PII live order tracking documents supporting real-time onSnapshot lookup by exact orderId."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Out-of-band managed admin role registry."
+    }
+  }
+}

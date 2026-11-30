@@ -108,6 +108,39 @@ export function isProductSoldOut(product: Product): boolean {
   return product.statusTag === 'SOLD OUT' || getTotalStock(product) <= 0;
 }
 
+export function getDiscountPercent(product: Product): number {
+  if (!product.compareAtPkr || product.compareAtPkr <= product.pricePkr) {
+    return 0;
+  }
+  return Math.round(((product.compareAtPkr - product.pricePkr) / product.compareAtPkr) * 100);
+}
+
+/**
+ * Formats concise commercial retail fabric subtitle (e.g. "Embroidered | Lawn", "Printed | Khaddar").
+ */
+export function getCardCraftSubtitle(product: Product): string {
+  const lowerTitle = `${product.title} ${product.pieceFabricSubtitle}`.toLowerCase();
+  let craft = 'Embroidered';
+  if (lowerTitle.includes('printed')) {
+    craft = 'Printed';
+  } else if (product.wearType === 'unstitched') {
+    craft = 'Unstitched';
+  } else if (lowerTitle.includes('chikankari')) {
+    craft = 'Chikankari';
+  }
+  return `${craft} | ${product.fabric}`;
+}
+
+/**
+ * Returns a concise commercial retail card title while preserving full SEO title on PDP.
+ */
+export function getShortRetailTitle(product: Product): string {
+  const firstWord = product.title.split(' ')[0] ?? product.title;
+  const pieceLabel = product.pieceType === '2-piece' ? '2-Piece' : '3-Piece';
+  const suffix = product.wearType === 'unstitched' ? 'Unstitched Suit' : 'Shalwar Kameez';
+  return `${firstWord} ${pieceLabel} ${suffix}`;
+}
+
 export function buildEffectiveCatalog(
   baseProducts: Product[],
   customProducts: Product[],
@@ -412,6 +445,24 @@ export function filterAndSortProducts(
     if (filters.onlyNewArrivals && !product.isNewArrival) {
       return false;
     }
+    if (filters.onlyWinter) {
+      const isWinter =
+        product.seasonTag === 'Winter Heavyweight' ||
+        product.occasion === 'Winter Edit' ||
+        product.fabric === 'Khaddar' ||
+        product.fabric === 'Velvet' ||
+        product.fabric === 'Raw Silk';
+      if (!isWinter) return false;
+    }
+    if (filters.onlySale) {
+      if (getDiscountPercent(product) <= 0) return false;
+    }
+    if (
+      typeof filters.minDiscountPercent === 'number' &&
+      filters.minDiscountPercent > 0
+    ) {
+      if (getDiscountPercent(product) < filters.minDiscountPercent) return false;
+    }
     if (filters.inStockOnly && isProductSoldOut(product)) {
       return false;
     }
@@ -546,11 +597,19 @@ export function parseFiltersFromSearchParams(
 
   const maxPriceRaw = params.get('maxPrice');
   const maxPriceNum = maxPriceRaw ? Number(maxPriceRaw) : undefined;
+  const minDiscountRaw = params.get('discount');
+  const minDiscountNum = minDiscountRaw ? Number(minDiscountRaw) : undefined;
 
   return {
     category: defaults.category ?? 'all',
     department: defaults.department ?? 'all',
     onlyNewArrivals: defaults.onlyNewArrivals ?? false,
+    onlyWinter: defaults.onlyWinter ?? false,
+    onlySale: defaults.onlySale ?? false,
+    minDiscountPercent:
+      typeof minDiscountNum === 'number' && !Number.isNaN(minDiscountNum) && minDiscountNum > 0
+        ? minDiscountNum
+        : undefined,
     wearType:
       wearParam && VALID_WEAR_TYPES.has(wearParam)
         ? wearParam
@@ -596,6 +655,9 @@ export function serializeFiltersToSearchParams(filters: FilterState): URLSearchP
   }
   if (filters.maxPricePkr) {
     params.set('maxPrice', String(filters.maxPricePkr));
+  }
+  if (filters.minDiscountPercent && filters.minDiscountPercent > 0) {
+    params.set('discount', String(filters.minDiscountPercent));
   }
   if (filters.inStockOnly) {
     params.set('inStock', '1');
@@ -674,6 +736,7 @@ const envMeta =
 export const BRAND_WHATSAPP_NUMBER =
   envMeta?.VITE_WHATSAPP_NUMBER?.replace(/\D+/g, '') || '971506912556';
 export const BRAND_WHATSAPP_DISPLAY = '+971 50 691 2556';
+export const BRAND_SUPPORT_EMAIL = 'Rayantazeem5@gmail.com';
 export const BRAND_SITE_URL = (envMeta?.VITE_SITE_URL ?? '').replace(/\/+$/, '');
 
 export function buildWhatsAppOrderUrl(params: {
@@ -717,6 +780,199 @@ export function buildWhatsAppOrderUrl(params: {
 
   lines.push(`Please confirm availability & delivery timeline.`);
   return `https://wa.me/${BRAND_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+export function formatPaymentMethodLabel(method: PaymentMethodId): string {
+  if (method === 'cod') return 'Cash on Delivery (COD)';
+  if (method === 'card') return 'Debit / Credit Card (Prepaid)';
+  return 'JazzCash / EasyPaisa (Prepaid)';
+}
+
+export function buildWhatsAppCheckoutOrderUrl(order: OrderRecord): string {
+  const addr = order.shippingAddress;
+  const fullName = `${addr.firstName} ${addr.lastName}`.trim();
+  const streetLine = addr.address2
+    ? `${addr.address1}, ${addr.address2}`
+    : addr.address1;
+
+  const itemLines = order.items.map((item, idx) => {
+    const stitchNote = item.stitchingOption
+      ? ` | ${item.stitchingOption}`
+      : '';
+    const customNote = item.customMeasurements
+      ? ` [Custom (${item.customMeasurements.unit}): Kameez ${item.customMeasurements.shirtLength}, Chest ${item.customMeasurements.chest}, Waist ${item.customMeasurements.waist}, Sleeve ${item.customMeasurements.sleeveLength}, Shalwar ${item.customMeasurements.shalwarLength}]`
+      : '';
+    return `${idx + 1}. ${item.title} (${item.colorName}, Size ${item.size}${stitchNote}) × ${item.quantity} — ${formatMoney(item.pricePkr * item.quantity, order.currency)}${customNote}`;
+  });
+
+  const lines = [
+    `Assalam-o-Alaikum Brand Studio! New Checkout Order Confirmed:`,
+    ``,
+    `Order ID: ${order.id}`,
+    `Store Email: ${BRAND_SUPPORT_EMAIL}`,
+    ``,
+    `--- Customer & Delivery Details ---`,
+    `Name: ${fullName}`,
+    `Client Email: ${addr.email}`,
+    `Phone / WhatsApp: ${addr.phone}`,
+    `Address: ${streetLine}, ${addr.city} ${addr.postalCode}, ${addr.country}`,
+    `Courier: ${order.shippingMethod.label} (${order.shippingMethod.eta})`,
+    `Payment: ${formatPaymentMethodLabel(order.paymentMethod)}`,
+    ``,
+    `--- Ordered Suits (${order.items.reduce((s, i) => s + i.quantity, 0)}) ---`,
+    ...itemLines,
+    ``,
+    `--- Order Totals ---`,
+    `Subtotal: ${formatMoney(order.subtotalPkr, order.currency)}`,
+  ];
+
+  if (order.discountPkr > 0) {
+    lines.push(`Savings: -${formatMoney(order.discountPkr, order.currency)}`);
+  }
+  if (order.promoCode) {
+    lines.push(`Promo Code: ${order.promoCode}`);
+  }
+  lines.push(
+    `Shipping: ${order.shippingPkr === 0 ? 'FREE' : formatMoney(order.shippingPkr, order.currency)}`
+  );
+  lines.push(`Grand Total: ${formatMoney(order.totalPkr, order.currency)}`);
+
+  if (order.freeGiftIncluded) {
+    lines.push(`Complimentary Gift: ${FREE_GIFT_NAME}`);
+  }
+  if (order.giftWrap) {
+    lines.push(
+      `Luxury Gift Box: Included${order.giftNote ? ` — Note: "${order.giftNote}"` : ''}`
+    );
+  }
+
+  lines.push(``);
+  lines.push(`Please confirm dispatch & tracking details. Copy sent to ${BRAND_SUPPORT_EMAIL}.`);
+
+  return `https://wa.me/${BRAND_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+export function buildOrderEmailText(order: OrderRecord): string {
+  const addr = order.shippingAddress;
+  const fullName = `${addr.firstName} ${addr.lastName}`.trim();
+  const streetLine = addr.address2
+    ? `${addr.address1}, ${addr.address2}`
+    : addr.address1;
+
+  const itemLines = order.items.map((item, idx) => {
+    const stitchNote = item.stitchingOption ? ` · ${item.stitchingOption}` : '';
+    return `  ${idx + 1}. ${item.title} (${item.colorName}, Size ${item.size}${stitchNote}) × ${item.quantity} — ${formatMoney(item.pricePkr * item.quantity, order.currency)}`;
+  });
+
+  return [
+    `Assalam-o-Alaikum ${fullName},`,
+    ``,
+    `Thank you for shopping with Brand Studio (Created by Waqas).`,
+    `Your Women's Shalwar Kameez order has been registered and confirmed.`,
+    ``,
+    `ORDER REFERENCE: ${order.id}`,
+    `DATE: ${new Date(order.createdAt).toLocaleString('en-US')}`,
+    `STORE CONCIERGE EMAIL: ${BRAND_SUPPORT_EMAIL}`,
+    `WHATSAPP CONCIERGE: ${BRAND_WHATSAPP_DISPLAY}`,
+    ``,
+    `DELIVERY INFORMATION`,
+    `  Name: ${fullName}`,
+    `  Email: ${addr.email}`,
+    `  Phone: ${addr.phone}`,
+    `  Address: ${streetLine}, ${addr.city} ${addr.postalCode}, ${addr.country}`,
+    `  Courier: ${order.shippingMethod.label} (${order.shippingMethod.eta})`,
+    `  Payment: ${formatPaymentMethodLabel(order.paymentMethod)}`,
+    ``,
+    `ORDERED ITEMS`,
+    ...itemLines,
+    ``,
+    `SUMMARY`,
+    `  Subtotal: ${formatMoney(order.subtotalPkr, order.currency)}`,
+    ...(order.discountPkr > 0
+      ? [`  Savings: -${formatMoney(order.discountPkr, order.currency)}`]
+      : []),
+    `  Shipping: ${order.shippingPkr === 0 ? 'FREE' : formatMoney(order.shippingPkr, order.currency)}`,
+    `  Total: ${formatMoney(order.totalPkr, order.currency)}`,
+    ...(order.freeGiftIncluded ? [`  Complimentary Gift: ${FREE_GIFT_NAME}`] : []),
+    ...(order.giftWrap
+      ? [`  Gift Box: Included${order.giftNote ? ` ("${order.giftNote}")` : ''}`]
+      : []),
+    ``,
+    `For instant styling or dispatch updates, message us on WhatsApp at ${BRAND_WHATSAPP_DISPLAY} or reply to ${BRAND_SUPPORT_EMAIL}.`,
+    ``,
+    `Warm regards,`,
+    `Brand Studio Atelier — Created by Waqas`,
+  ].join('\n');
+}
+
+export function buildOrderGmailComposeUrl(order: OrderRecord): string {
+  const clientEmail = order.shippingAddress.email.trim();
+  const subject = `Brand Studio Order Confirmation — ${order.id}`;
+  const body = buildOrderEmailText(order);
+  const params = new URLSearchParams({
+    view: 'cm',
+    fs: '1',
+    to: clientEmail,
+    su: subject,
+    body,
+  });
+  if (clientEmail.toLowerCase() !== BRAND_SUPPORT_EMAIL.toLowerCase()) {
+    params.set('cc', BRAND_SUPPORT_EMAIL);
+  }
+  return `https://mail.google.com/mail/?${params.toString()}`;
+}
+
+export function buildOrderMailtoUrl(order: OrderRecord): string {
+  const clientEmail = order.shippingAddress.email.trim();
+  const subject = `Brand Studio Order Confirmation — ${order.id}`;
+  const body = buildOrderEmailText(order);
+  const ccPart =
+    clientEmail.toLowerCase() !== BRAND_SUPPORT_EMAIL.toLowerCase()
+      ? `&cc=${encodeURIComponent(BRAND_SUPPORT_EMAIL)}`
+      : '';
+  return `mailto:${encodeURIComponent(clientEmail)}?subject=${encodeURIComponent(subject)}${ccPart}&body=${encodeURIComponent(body)}`;
+}
+
+export function buildOrderInvoiceHtml(order: OrderRecord): string {
+  const esc = (s: string) =>
+    s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const addr = order.shippingAddress;
+  const rows = order.items
+    .map(
+      (item) =>
+        `<tr><td style="padding:10px 8px;border-bottom:1px solid #E4E4E7;">${esc(item.title)}<br/><small style="color:#52525B;">${esc(item.colorName)} · Size ${esc(item.size)} · Qty ${item.quantity}</small></td><td style="padding:10px 8px;border-bottom:1px solid #E4E4E7;text-align:right;font-family:monospace;">${esc(formatMoney(item.pricePkr * item.quantity, order.currency))}</td></tr>`
+    )
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"/><title>Brand Studio Invoice ${esc(order.id)}</title></head>
+<body style="font-family:Georgia,serif;background:#FAFAF9;color:#141414;padding:32px;margin:0;">
+  <div style="max-width:680px;margin:0 auto;background:#FFFFFF;border:1px solid #E4E4E7;padding:32px;">
+    <div style="border-bottom:2px solid #0F3D2E;padding-bottom:16px;margin-bottom:24px;">
+      <p style="margin:0;font-family:monospace;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#0F3D2E;">Brand Studio · Created by Waqas</p>
+      <h1 style="margin:6px 0 0;font-size:26px;font-weight:normal;">Official Order Invoice — ${esc(order.id)}</h1>
+      <p style="margin:4px 0 0;font-size:13px;color:#52525B;">Store Email: ${esc(BRAND_SUPPORT_EMAIL)} · WhatsApp: ${esc(BRAND_WHATSAPP_DISPLAY)}</p>
+    </div>
+    <p style="font-size:14px;line-height:1.6;">
+      <strong>Client:</strong> ${esc(addr.firstName)} ${esc(addr.lastName)} (${esc(addr.email)})<br/>
+      <strong>Phone:</strong> ${esc(addr.phone)}<br/>
+      <strong>Address:</strong> ${esc(addr.address1)}, ${esc(addr.city)} ${esc(addr.postalCode)}, ${esc(addr.country)}<br/>
+      <strong>Courier:</strong> ${esc(order.shippingMethod.label)} · <strong>Payment:</strong> ${esc(formatPaymentMethodLabel(order.paymentMethod))}
+    </p>
+    <table style="width:100%;border-collapse:collapse;margin:20px 0;font-size:14px;">
+      <thead><tr><th style="text-align:left;padding:8px;border-bottom:1px solid #141414;">Suit</th><th style="text-align:right;padding:8px;border-bottom:1px solid #141414;">Amount</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p style="text-align:right;font-size:16px;font-weight:bold;margin-top:16px;">Total: ${esc(formatMoney(order.totalPkr, order.currency))}</p>
+  </div>
+</body>
+</html>`;
 }
 
 export function buildWhatsAppRestockUrl(params: {
@@ -799,8 +1055,24 @@ export function validateShippingAddress(input: ShippingAddress) {
 }
 
 export function createOrderId(): string {
-  const num = Math.floor(100000 + Math.random() * 900000);
-  return `BS-${num}`;
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(now.getUTCDate()).padStart(2, '0');
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < bytes.length; i += 1) {
+      suffix += alphabet[bytes[i] % alphabet.length];
+    }
+  } else {
+    for (let i = 0; i < 6; i += 1) {
+      suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+  }
+  return `BS-${y}${m}${d}-${suffix}`;
 }
 
 function inferSeasonTag(fabric: FabricType): SeasonTag {

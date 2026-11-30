@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { commerce } from './provider';
+import { PRODUCTS } from './catalog';
 import { buildEffectiveCatalog } from './engine';
 import { useStore } from '../../store/useStore';
 import type { Product } from './types';
@@ -15,9 +15,8 @@ export function useCatalog(): Product[] {
   const deletedProductIds = useStore((s) => s.deletedProductIds);
 
   return useMemo(() => {
-    const base = commerce.getProducts();
     return buildEffectiveCatalog(
-      base,
+      PRODUCTS,
       customProducts,
       priceOverrides,
       statusOverrides,

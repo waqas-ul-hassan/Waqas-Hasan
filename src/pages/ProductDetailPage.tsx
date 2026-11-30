@@ -13,6 +13,9 @@ import {
   Sparkles,
   Star,
   Truck,
+  X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useCatalog } from '../lib/commerce/useCatalog';
 import { useStore } from '../store/useStore';
@@ -34,6 +37,7 @@ import type {
 import { ProductCard } from '../components/ProductCard';
 import { SizeGuideModal } from '../components/SizeGuideModal';
 import { FindMyFitModal } from '../components/FindMyFitModal';
+import { applyPageMetadata, generateMetadata } from '../lib/seo/metadata';
 
 export function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -73,10 +77,20 @@ export function ProductDetailPage() {
   const [fitModalOpen, setFitModalOpen] = useState(false);
   const [restockContact, setRestockContact] = useState('');
   const [restockSaved, setRestockSaved] = useState(false);
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const [deepZoom, setDeepZoom] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 35 });
+  const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     recordRecentlyViewed(product.slug);
-    document.title = `${product.title} | Brand Studio`;
+    applyPageMetadata(
+      generateMetadata({
+        page: 'product',
+        pathname: `/product/${product.slug}`,
+        product,
+      })
+    );
     setColorIdx(0);
     setStitchingOption(product.wearType === 'unstitched' ? 'unstitched' : 'standard-stitched');
     const defaultSz: SizeCode =
@@ -86,7 +100,22 @@ export function ProductDetailPage() {
     setSelectedSize(defaultSz);
     setMeasureError('');
     setRestockSaved(false);
-  }, [product.slug, product.title, product.wearType, product.sizes, product.inventory, recordRecentlyViewed]);
+    setZoomOpen(false);
+    setDeepZoom(false);
+    setImgFailed(false);
+  }, [product, recordRecentlyViewed]);
+
+  useEffect(() => {
+    if (!zoomOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setZoomOpen(false);
+        setDeepZoom(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zoomOpen]);
 
   const activeColor = product.colorways[colorIdx] ?? product.colorways[0];
   const primaryImage = activeColor.images[0];
@@ -176,10 +205,10 @@ export function ProductDetailPage() {
         : undefined,
   });
 
-  const headerOffsetClass = announcementDismissed ? 'pt-[72px]' : 'pt-[108px]';
+  const headerOffsetClass = announcementDismissed ? 'pt-[68px]' : 'pt-[100px]';
 
   return (
-    <div className={`${headerOffsetClass} bg-[#FAFAF9] min-h-screen`}>
+    <div className={`${headerOffsetClass} bg-white min-h-screen pb-20 lg:pb-0`}>
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 py-8 lg:py-12">
         {/* Breadcrumb */}
         <nav
@@ -199,19 +228,48 @@ export function ProductDetailPage() {
 
         {/* Main 2-Column Product Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* Left: Clean Editorial Single-Outfit Photography */}
-          <div className="lg:col-span-6">
-            <div className="bg-white border border-[#E4E4E7] overflow-hidden aspect-[3/4] relative">
-              <img
-                src={primaryImage.src}
-                alt={primaryImage.alt}
-                style={{ objectPosition: primaryImage.focalPoint ?? '50% 18%' }}
-                className="w-full h-full object-cover"
-              />
+          {/* Left: Sticky Editorial Photography + Embroidery Deep-Zoom Trigger */}
+          <div className="lg:col-span-6 lg:sticky lg:top-[120px]">
+            <div className="group bg-white border border-[#E4E4E7] overflow-hidden aspect-[3/4] relative">
+              {imgFailed ? (
+                <div className="w-full h-full flex flex-col items-center justify-center bg-[#FAFAF9] text-[#52525B] p-8 text-center">
+                  <span className="font-serif text-[42px] text-[#0F3D2E]">BS</span>
+                  <p className="mt-2 text-[12px] font-mono uppercase tracking-[0.18em]">
+                    {product.pieceFabricSubtitle}
+                  </p>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  data-testid="pdp-zoom-trigger"
+                  aria-label={`Inspect embroidery and fabric details for ${product.title}`}
+                  className="block w-full h-full cursor-zoom-in text-left"
+                >
+                  <img
+                    src={primaryImage.src}
+                    alt={primaryImage.alt}
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed(true)}
+                    style={{ objectPosition: primaryImage.focalPoint ?? '50% 18%' }}
+                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
+                  />
+                </button>
+              )}
               {product.statusTag && (
-                <span className="absolute top-4 left-4 px-3 py-1 bg-[#ECF3F0] text-[#0F3D2E] border border-[#0F3D2E]/20 text-[10px] font-mono uppercase tracking-[0.16em]">
+                <span className="absolute top-4 left-4 px-3 py-1 bg-[#ECF3F0] text-[#0F3D2E] border border-[#0F3D2E]/20 text-[10px] font-mono uppercase tracking-[0.16em] pointer-events-none">
                   {product.statusTag}
                 </span>
+              )}
+              {!imgFailed && (
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  className="absolute bottom-4 right-4 h-9 px-3 bg-white/95 backdrop-blur-sm border border-[#E4E4E7] text-[#141414] hover:border-[#0F3D2E] hover:text-[#0F3D2E] transition-colors inline-flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-[0.14em] shadow-sm cursor-pointer"
+                >
+                  <ZoomIn className="w-3.5 h-3.5 text-[#0F3D2E]" />
+                  Inspect Embroidery
+                </button>
               )}
             </div>
             <p className="mt-3 text-[12px] text-[#71717A] font-mono">
@@ -226,7 +284,7 @@ export function ProductDetailPage() {
                 <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#0F3D2E]">
                   {product.pieceFabricSubtitle} · {product.occasion}
                 </p>
-                <span className="px-2.5 py-0.5 bg-[#ECF3F0] border border-[#0F3D2E]/20 text-[10px] font-mono uppercase tracking-[0.14em] text-[#0F3D2E]">
+                <span className="text-[10.5px] font-mono uppercase tracking-[0.14em] text-[#52525B]">
                   {product.seasonTag}
                 </span>
               </div>
@@ -761,6 +819,129 @@ export function ProductDetailPage() {
           }
         }}
       />
+
+      {/* Fullscreen Fabric & Embroidery Deep-Zoom Lightbox */}
+      {zoomOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Embroidery zoom inspection for ${product.title}`}
+          data-testid="pdp-zoom-lightbox"
+          className="fixed inset-0 z-50 bg-[#141414]/92 backdrop-blur-sm flex flex-col"
+        >
+          <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-white/10 text-white">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#ECF3F0] truncate">
+                {product.pieceFabricSubtitle} · {product.composition}
+              </p>
+              <p className="font-serif text-[20px] leading-snug truncate">
+                {product.title}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDeepZoom((z) => !z)}
+                data-testid="pdp-zoom-toggle"
+                className="h-9 px-3.5 border border-white/25 text-white hover:bg-white hover:text-[#141414] transition-colors text-[11px] font-mono uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {deepZoom ? (
+                  <>
+                    <ZoomOut className="w-3.5 h-3.5" /> 1× Fit
+                  </>
+                ) : (
+                  <>
+                    <ZoomIn className="w-3.5 h-3.5" /> 2.2× Embroidery Zoom
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoomOpen(false);
+                  setDeepZoom(false);
+                }}
+                aria-label="Close embroidery zoom"
+                data-testid="pdp-zoom-close"
+                className="w-9 h-9 border border-white/25 text-white hover:bg-white hover:text-[#141414] transition-colors inline-flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            onClick={() => setDeepZoom((z) => !z)}
+            onMouseMove={(e) => {
+              if (!deepZoom) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = ((e.clientX - rect.left) / rect.width) * 100;
+              const y = ((e.clientY - rect.top) / rect.height) * 100;
+              setZoomOrigin({ x, y });
+            }}
+            className={`flex-1 overflow-hidden flex items-center justify-center p-4 sm:p-8 ${
+              deepZoom ? 'cursor-zoom-out' : 'cursor-zoom-in'
+            }`}
+          >
+            <img
+              src={primaryImage.src}
+              alt={primaryImage.alt}
+              referrerPolicy="no-referrer"
+              style={
+                deepZoom
+                  ? {
+                      transform: 'scale(2.2)',
+                      transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                    }
+                  : undefined
+              }
+              className="max-h-[82vh] max-w-full object-contain transition-transform duration-150 ease-out select-none"
+            />
+          </div>
+
+          <p className="text-center pb-3 text-[11px] font-mono uppercase tracking-[0.16em] text-white/65">
+            {deepZoom
+              ? 'Move cursor to pan across embroidery · Click or press Esc to exit'
+              : 'Click image to magnify 2.2× for fabric & embroidery inspection'}
+          </p>
+        </div>
+      )}
+
+      {/* Mobile Compact Sticky Add-to-Bag Bar (≤60px height, never overlaps desktop) */}
+      <div
+        data-testid="pdp-mobile-sticky-bar"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/97 backdrop-blur-md border-t border-[#E4E4E7] px-4 py-2.5 flex items-center justify-between gap-3 shadow-[0_-8px_24px_rgba(20,20,20,0.06)]"
+      >
+        <div className="min-w-0">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#52525B] truncate">
+            {activeColor.name} · {effectiveSize}
+          </p>
+          <p className="font-mono text-[15px] font-medium text-[#141414] tabular-nums">
+            {formatMoney(unitPricePkr, currency)}
+          </p>
+        </div>
+        {soldOut || isSizeOut ? (
+          <a
+            href={whatsAppUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="h-10 px-4 bg-[#141414] text-white text-[11px] font-medium uppercase tracking-[0.14em] inline-flex items-center gap-1.5 shrink-0"
+          >
+            <Bell className="w-3.5 h-3.5" />
+            Restock Alert
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={handleAddToBag}
+            data-testid="pdp-mobile-add-btn"
+            className="h-10 px-5 bg-[#0F3D2E] text-white text-[11px] font-medium uppercase tracking-[0.16em] hover:bg-[#16523F] transition-colors inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            Add to Bag
+          </button>
+        )}
+      </div>
     </div>
   );
 }

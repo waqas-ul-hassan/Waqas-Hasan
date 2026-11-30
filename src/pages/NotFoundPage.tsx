@@ -9,12 +9,12 @@ import {
 export function NotFoundPage() {
   const announcementDismissed = useStore((s) => s.announcementDismissed);
   const setSearchOpen = useStore((s) => s.setSearchOpen);
-  const headerOffsetClass = announcementDismissed ? 'pt-[72px]' : 'pt-[108px]';
+  const headerOffsetClass = announcementDismissed ? 'pt-[68px]' : 'pt-[100px]';
 
   return (
     <div
       data-testid="not-found-page"
-      className={`${headerOffsetClass} bg-[#FAFAF9] min-h-[82vh] flex items-center justify-center px-4 py-16`}
+      className={`${headerOffsetClass} bg-white min-h-[82vh] flex items-center justify-center px-4 py-16`}
     >
       <div className="w-full max-w-xl bg-white border border-[#E4E4E7] p-8 sm:p-12 text-center space-y-6">
         <p className="inline-block px-3 py-1 bg-[#ECF3F0] border border-[#0F3D2E]/20 text-[10.5px] font-mono uppercase tracking-[0.22em] text-[#0F3D2E]">

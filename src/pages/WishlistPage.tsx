@@ -24,10 +24,10 @@ export function WishlistPage() {
     window.setTimeout(() => setCopied(false), 1800);
   };
 
-  const headerOffsetClass = announcementDismissed ? 'pt-[72px]' : 'pt-[108px]';
+  const headerOffsetClass = announcementDismissed ? 'pt-[68px]' : 'pt-[100px]';
 
   return (
-    <div className={`${headerOffsetClass} bg-[#FAFAF9] min-h-screen`}>
+    <div className={`${headerOffsetClass} bg-white min-h-screen`}>
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 py-12 space-y-8">
         <div className="bg-white border border-[#E4E4E7] p-6 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-2 flex-1 max-w-xl">

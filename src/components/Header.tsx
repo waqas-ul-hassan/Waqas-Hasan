@@ -3,9 +3,9 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Heart,
   Menu,
-  PackageSearch,
   Search,
   ShoppingBag,
+  User,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -17,33 +17,50 @@ import { BrandMark } from './BrandMark';
 
 const NAV_ITEMS = [
   {
-    label: 'New Arrivals',
+    label: 'NEW IN',
     to: '/collections/new-arrivals',
+    isNew: false,
+    isSale: false,
     megaKey: null,
   },
   {
-    label: 'Stitched Shalwar Kameez',
-    to: '/collections/stitched',
-    megaKey: 'stitched',
-  },
-  {
-    label: 'Unstitched Shalwar Kameez',
-    to: '/collections/unstitched',
-    megaKey: 'unstitched',
-  },
-  {
-    label: 'Festive Shalwar Kameez',
+    label: 'FESTIVE EDIT',
     to: '/collections/festive',
+    isNew: true,
+    isSale: false,
     megaKey: 'festive',
   },
   {
-    label: 'Lookbook',
-    to: '/#lookbook',
+    label: 'WINTER COLLECTION',
+    to: '/collections/winter',
+    isNew: true,
+    isSale: false,
+    megaKey: 'winter',
+  },
+  {
+    label: 'READY TO WEAR',
+    to: '/collections/stitched',
+    isNew: false,
+    isSale: false,
+    megaKey: 'stitched',
+  },
+  {
+    label: 'UNSTITCHED',
+    to: '/collections/unstitched',
+    isNew: false,
+    isSale: false,
+    megaKey: 'unstitched',
+  },
+  {
+    label: 'SALE',
+    to: '/collections/sale',
+    isNew: false,
+    isSale: true,
     megaKey: null,
   },
 ] as const;
 
-const CURRENCIES: CurrencyCode[] = ['PKR', 'AED', 'GBP', 'USD', 'CAD'];
+const CURRENCIES: CurrencyCode[] = ['PKR', 'USD', 'GBP', 'AED', 'CAD'];
 
 export function Header() {
   const location = useLocation();
@@ -57,18 +74,10 @@ export function Header() {
   const announcementDismissed = useStore((s) => s.announcementDismissed);
   const dismissAnnouncement = useStore((s) => s.dismissAnnouncement);
 
-  const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeMega, setActiveMega] = useState<string | null>(null);
 
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 18);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -83,6 +92,17 @@ export function Header() {
     if (megaKey === 'festive') {
       return catalog.filter((p) => p.wearType === 'festive-formal').slice(0, 2);
     }
+    if (megaKey === 'winter') {
+      return catalog
+        .filter(
+          (p) =>
+            p.seasonTag === 'Winter Heavyweight' ||
+            p.fabric === 'Khaddar' ||
+            p.fabric === 'Velvet' ||
+            p.fabric === 'Raw Silk'
+        )
+        .slice(0, 2);
+    }
     return catalog
       .filter((p) => p.wearType === 'stitched' || p.wearType === 'daily-campus')
       .slice(0, 2);
@@ -93,35 +113,49 @@ export function Header() {
       className="fixed top-0 inset-x-0 z-40"
       onMouseLeave={() => setActiveMega(null)}
     >
-      {/* Top Announcement Bar — Deep Botanical Emerald with Track Order Link */}
+      {/* Slim Top Announcement Bar — 32px Deep Botanical Emerald */}
       {!announcementDismissed && (
         <div className="bg-[#0F3D2E] text-white">
-          <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-4 text-[11px] tracking-[0.13em] uppercase">
+          <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between gap-3 text-[10.5px] tracking-[0.12em] uppercase">
             <Link
               to="/track-order"
-              className="hidden md:inline-flex items-center gap-1.5 text-[#ECF3F0] hover:text-white transition-colors whitespace-nowrap"
+              className="text-white/90 hover:text-white transition-colors whitespace-nowrap shrink-0 font-medium"
             >
-              <PackageSearch className="w-3.5 h-3.5" />
-              Track Order
+              TRACK ORDER
             </Link>
-            <p className="truncate text-center flex-1 md:flex-none text-white">
-              Free PK Shipping Rs. 5,000+ · Free Silk Gift Rs. 12,000+ · Code{' '}
-              <span className="font-mono font-medium underline underline-offset-4">
+
+            <p className="truncate text-center flex-1 text-white/95">
+              FREE PK SHIPPING RS. 5,000+ · CODE{' '}
+              <span className="font-mono font-semibold underline underline-offset-2">
                 BRAND10
               </span>
             </p>
-            <div className="flex items-center gap-2">
-              <Link
-                to="/track-order"
-                className="md:hidden text-[10px] font-mono text-[#ECF3F0] underline underline-offset-2 whitespace-nowrap"
-              >
-                Track
-              </Link>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <label className="inline-flex items-center">
+                <span className="sr-only">Select Currency</span>
+                <select
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+                  aria-label="Select currency"
+                  className="bg-transparent text-white text-[10.5px] font-mono uppercase tracking-[0.08em] focus:outline-none cursor-pointer pr-0.5"
+                >
+                  {CURRENCIES.map((code) => (
+                    <option
+                      key={code}
+                      value={code}
+                      className="bg-[#111111] text-white"
+                    >
+                      {code}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 onClick={dismissAnnouncement}
                 aria-label="Dismiss announcement"
-                className="text-white/75 hover:text-white transition-colors p-1 cursor-pointer"
+                className="text-white/75 hover:text-white transition-colors p-0.5 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -130,32 +164,22 @@ export function Header() {
         </div>
       )}
 
-      {/* Main Crisp White Sticky Header (Zero Public Admin Button) */}
-      <div
-        className={`transition-all duration-300 border-b ${
-          scrolled || activeMega
-            ? 'bg-white/95 backdrop-blur-md border-[#E4E4E7] shadow-[0_6px_24px_rgba(20,20,20,0.05)]'
-            : 'bg-white/90 backdrop-blur-md border-[#E4E4E7]/80'
-        }`}
-      >
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-3">
+      {/* Single-Row 68px Sticky Pure White Retail Header */}
+      <div className="bg-white border-b border-[#E5E7EB]">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-4">
           {/* Mobile Menu Toggle */}
-          <div className="flex items-center gap-1 lg:hidden">
+          <div className="flex items-center lg:hidden">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="p-2 -ml-2 text-[#141414] hover:text-[#0F3D2E] transition-colors cursor-pointer"
+              className="p-2 -ml-2 text-[#111111] hover:text-[#0F3D2E] transition-colors cursor-pointer"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search Shalwar Kameez"
-              className="p-2 text-[#141414] hover:text-[#0F3D2E] transition-colors cursor-pointer"
-            >
-              <Search className="w-4 h-4" />
+              {mobileMenuOpen ? (
+                <X className="w-5 h-5" strokeWidth={1.5} />
+              ) : (
+                <Menu className="w-5 h-5" strokeWidth={1.5} />
+              )}
             </button>
           </div>
 
@@ -168,78 +192,69 @@ export function Header() {
             <BrandMark size="sm" />
           </Link>
 
-          {/* Center: Exact 5 Women's Shalwar Kameez Nav Links */}
+          {/* Center: Clean Commercial Uppercase Retail Navigation */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-5 xl:gap-6 min-w-0"
+            className="hidden lg:flex items-center gap-6 xl:gap-8 min-w-0"
           >
             {NAV_ITEMS.map((item) => {
-              const isActive =
-                item.to !== '/#lookbook' && location.pathname === item.to;
+              const isActive = location.pathname === item.to;
               return (
                 <Link
                   key={item.label}
                   to={item.to}
                   onMouseEnter={() => setActiveMega(item.megaKey)}
-                  className={`relative py-2 text-[10.5px] font-medium uppercase tracking-[0.12em] whitespace-nowrap transition-colors ${
-                    isActive
-                      ? 'text-[#0F3D2E]'
-                      : 'text-[#52525B] hover:text-[#141414]'
+                  className={`relative py-2 text-[12px] xl:text-[12.5px] font-medium uppercase tracking-[0.06em] whitespace-nowrap shrink-0 transition-colors ${
+                    item.isSale
+                      ? 'text-[#E11D48] hover:text-[#BE123C]'
+                      : isActive
+                        ? 'text-[#111111] underline underline-offset-8 decoration-[1.5px] decoration-[#0F3D2E]'
+                        : 'text-[#111111] hover:text-[#0F3D2E]'
                   }`}
                 >
-                  {item.label}
-                  <span
-                    className={`absolute left-0 right-0 bottom-0 h-[1.5px] bg-[#0F3D2E] transition-transform duration-300 origin-left ${
-                      isActive ? 'scale-x-100' : 'scale-x-0'
-                    }`}
-                  />
+                  <span>{item.label}</span>
+                  {item.isNew && (
+                    <sup className="ml-0.5 text-[8.5px] font-semibold tracking-[0.04em] text-[#E11D48] -top-1.5 relative">
+                      NEW
+                    </sup>
+                  )}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right: Currency + Predictive Search (⌘K) + Wishlist + Emerald Bag */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <label className="hidden xl:flex items-center border border-[#E4E4E7] bg-[#FAFAF9] px-2 h-9 text-[11px] font-mono text-[#141414]">
-              <span className="sr-only">Currency</span>
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                aria-label="Select currency"
-                className="bg-transparent text-[11px] font-mono text-[#141414] focus:outline-none cursor-pointer"
-              >
-                {CURRENCIES.map((code) => (
-                  <option key={code} value={code}>
-                    {CURRENCY_META[code].label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
+          {/* Right: Exactly 4 Minimal Thin-Stroke (1.5px) Icons — Zero Blocky Backgrounds */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              aria-label="Search Shalwar Kameez (Cmd+K)"
+              aria-label="Search Shalwar Kameez"
               data-testid="header-search-btn"
-              className="hidden lg:inline-flex items-center gap-2 h-9 px-2.5 border border-[#E4E4E7] bg-[#FAFAF9] text-[#52525B] hover:border-[#0F3D2E] hover:text-[#0F3D2E] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-9 h-9 text-[#111111] hover:text-[#0F3D2E] transition-colors cursor-pointer"
             >
-              <Search className="w-[15px] h-[15px]" />
-              <span className="hidden 2xl:inline text-[10px] font-mono tracking-[0.06em]">
-                ⌘K
-              </span>
+              <Search className="w-[19px] h-[19px]" strokeWidth={1.5} />
             </button>
 
             <Link
               to="/wishlist"
               aria-label={`Saved wishlist (${wishlist.length} items)`}
-              className="relative inline-flex items-center justify-center w-9 h-9 text-[#141414] hover:text-[#0F3D2E] transition-colors"
+              className="relative inline-flex items-center justify-center w-9 h-9 text-[#111111] hover:text-[#0F3D2E] transition-colors"
             >
-              <Heart className="w-[17px] h-[17px]" />
+              <Heart className="w-[19px] h-[19px]" strokeWidth={1.5} />
               {wishlist.length > 0 && (
-                <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 bg-[#0F3D2E] text-white text-[9px] font-mono flex items-center justify-center">
+                <span className="absolute top-1 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#111111] text-white text-[9px] font-medium tabular-nums flex items-center justify-center">
                   {wishlist.length}
                 </span>
               )}
+            </Link>
+
+            <Link
+              to="/track-order"
+              aria-label="Track Order & Account"
+              title="Track Order"
+              className="inline-flex items-center justify-center w-9 h-9 text-[#111111] hover:text-[#0F3D2E] transition-colors"
+            >
+              <User className="w-[19px] h-[19px]" strokeWidth={1.5} />
             </Link>
 
             <button
@@ -247,87 +262,81 @@ export function Header() {
               onClick={() => setCartOpen(true)}
               data-testid="header-bag-btn"
               aria-label={`Open shopping bag (${itemCount} items)`}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-[#0F3D2E] text-white text-[10.5px] font-medium uppercase tracking-[0.14em] hover:bg-[#16523F] transition-colors whitespace-nowrap cursor-pointer"
+              className="relative inline-flex items-center justify-center w-9 h-9 text-[#111111] hover:text-[#0F3D2E] transition-colors cursor-pointer"
             >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Bag</span>
-              <span className="font-mono text-[10.5px] tabular-nums">({itemCount})</span>
+              <ShoppingBag className="w-[19px] h-[19px]" strokeWidth={1.5} />
+              <span
+                data-testid="header-bag-count"
+                className="absolute top-1 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#0F3D2E] text-white text-[9.5px] font-medium tabular-nums flex items-center justify-center"
+              >
+                {itemCount}
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Clean Editorial Mega Menu */}
+        {/* Clean Pure-White Editorial Mega Menu */}
         <AnimatePresence>
           {activeMega && (
             <motion.div
-              initial={{ opacity: 0, y: -6 }}
+              initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="hidden lg:block border-t border-[#E4E4E7] bg-white shadow-[0_18px_40px_rgba(20,20,20,0.08)]"
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+              className="hidden lg:block border-t border-[#E5E7EB] bg-white shadow-[0_14px_32px_rgba(17,17,17,0.06)]"
             >
               <div className="mx-auto max-w-[1440px] px-8 py-8 grid grid-cols-12 gap-8">
                 <div className="col-span-3 space-y-3">
-                  <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#0F3D2E]">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#111111]">
                     Shop by Silhouette
                   </p>
                   <ul className="space-y-2.5 text-[13px] text-[#52525B]">
                     <li>
-                      <Link
-                        to="/collections"
-                        className="hover:text-[#0F3D2E] transition-colors"
-                      >
+                      <Link to="/collections" className="hover:text-[#0F3D2E] transition-colors">
                         All Women’s Shalwar Kameez
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        to="/collections/stitched"
-                        className="hover:text-[#0F3D2E] transition-colors"
-                      >
-                        Stitched (Ready-to-Wear)
+                      <Link to="/collections/stitched" className="hover:text-[#0F3D2E] transition-colors">
+                        Ready to Wear (Stitched)
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        to="/collections/unstitched"
-                        className="hover:text-[#0F3D2E] transition-colors"
-                      >
+                      <Link to="/collections/unstitched" className="hover:text-[#0F3D2E] transition-colors">
                         Unstitched 3-Piece Suits
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        to="/collections/festive"
-                        className="hover:text-[#0F3D2E] transition-colors"
-                      >
-                        Festive &amp; Wedding Shalwar Kameez
+                      <Link to="/collections/winter" className="hover:text-[#0F3D2E] transition-colors">
+                        Winter Collection
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        to="/collections/daily"
-                        className="hover:text-[#0F3D2E] transition-colors"
-                      >
-                        Daily &amp; Campus 2-Piece / 3-Piece
+                      <Link to="/collections/festive" className="hover:text-[#0F3D2E] transition-colors">
+                        Festive &amp; Wedding Edit
+                      </Link>
+                    </li>
+                    <li>
+                      <Link to="/collections/sale" className="text-[#E11D48] hover:underline">
+                        Sale — Up to 50% Off
                       </Link>
                     </li>
                   </ul>
                 </div>
 
                 <div className="col-span-3 space-y-3">
-                  <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#0F3D2E]">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#111111]">
                     Shop by Fabric
                   </p>
                   <ul className="space-y-2.5 text-[13px] text-[#52525B]">
-                    {['Lawn', 'Cambric', 'Cotton Chikankari', 'Raw Silk', 'Chiffon', 'Organza', 'Khaddar', 'Velvet'].map(
+                    {['Lawn', 'Cambric', 'Cotton Chikankari', 'Khaddar', 'Raw Silk', 'Chiffon', 'Organza', 'Velvet'].map(
                       (fab) => (
                         <li key={fab}>
                           <Link
                             to={`/collections?fabric=${encodeURIComponent(fab)}`}
                             className="hover:text-[#0F3D2E] transition-colors"
                           >
-                            {fab} Shalwar Kameez
+                            {fab}
                           </Link>
                         </li>
                       )
@@ -340,9 +349,9 @@ export function Header() {
                     <Link
                       key={prod.id}
                       to={`/product/${prod.slug}`}
-                      className="group flex gap-4 p-3 border border-[#E4E4E7] bg-[#FAFAF9] hover:border-[#0F3D2E]/40 transition-colors"
+                      className="group flex gap-4 p-3 border border-[#E5E7EB] bg-white hover:border-[#111111] transition-colors"
                     >
-                      <div className="w-20 aspect-[3/4] shrink-0 overflow-hidden bg-white">
+                      <div className="w-20 aspect-[3/4] shrink-0 overflow-hidden bg-[#F4F4F5]">
                         <img
                           src={prod.colorways[0].images[0].src}
                           alt={prod.title}
@@ -352,14 +361,14 @@ export function Header() {
                       </div>
                       <div className="flex flex-col justify-between py-0.5 min-w-0">
                         <div>
-                          <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#0F3D2E]">
+                          <span className="text-[11px] text-[#71717A]">
                             {prod.pieceFabricSubtitle}
                           </span>
-                          <p className="mt-1 font-serif text-[16px] leading-snug text-[#141414] group-hover:text-[#0F3D2E] transition-colors line-clamp-2">
+                          <p className="mt-1 text-[14px] font-medium leading-snug text-[#111111] group-hover:text-[#0F3D2E] transition-colors line-clamp-2">
                             {prod.title}
                           </p>
                         </div>
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-[#52525B] group-hover:text-[#0F3D2E]">
+                        <span className="text-[11px] uppercase tracking-[0.12em] text-[#0F3D2E] font-medium">
                           View Suit →
                         </span>
                       </div>
@@ -372,15 +381,15 @@ export function Header() {
         </AnimatePresence>
       </div>
 
-      {/* Mobile Navigation Drawer (Zero Public Admin Link) */}
+      {/* Mobile Navigation Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.22 }}
-            className="lg:hidden bg-white border-b border-[#E4E4E7] shadow-xl max-h-[82vh] overflow-y-auto"
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="lg:hidden bg-white border-b border-[#E5E7EB] shadow-xl max-h-[82vh] overflow-y-auto"
           >
             <div className="px-5 py-6 space-y-5">
               <div className="space-y-1">
@@ -389,46 +398,48 @@ export function Header() {
                     key={item.label}
                     to={item.to}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block py-3 border-b border-[#F4F4F5] font-serif text-[22px] text-[#141414] hover:text-[#0F3D2E]"
+                    className={`flex items-center justify-between py-3 border-b border-[#F4F4F5] text-[14px] font-medium uppercase tracking-[0.08em] ${
+                      item.isSale ? 'text-[#E11D48]' : 'text-[#111111] hover:text-[#0F3D2E]'
+                    }`}
                   >
-                    {item.label}
+                    <span>
+                      {item.label}
+                      {item.isNew && (
+                        <sup className="ml-1 text-[9px] font-semibold text-[#E11D48]">NEW</sup>
+                      )}
+                    </span>
                   </Link>
                 ))}
                 <Link
-                  to="/collections"
+                  to="/#lookbook"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="block py-3 border-b border-[#F4F4F5] text-[12px] uppercase tracking-[0.16em] text-[#0F3D2E] font-medium"
+                  className="block py-3 border-b border-[#F4F4F5] text-[13px] uppercase tracking-[0.08em] text-[#52525B]"
                 >
-                  View All Women’s Shalwar Kameez
+                  Lookbook
                 </Link>
                 <Link
                   to="/track-order"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2 py-3 border-b border-[#F4F4F5] text-[12px] uppercase tracking-[0.16em] text-[#141414] hover:text-[#0F3D2E]"
+                  className="block py-3 border-b border-[#F4F4F5] text-[13px] font-medium uppercase tracking-[0.08em] text-[#0F3D2E]"
                 >
-                  <PackageSearch className="w-4 h-4 text-[#0F3D2E]" />
                   Track Your Order
                 </Link>
               </div>
 
               <div className="flex items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] uppercase tracking-[0.14em] text-[#52525B]">
-                    Currency:
-                  </span>
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                    aria-label="Select currency"
-                    className="border border-[#E4E4E7] bg-[#FAFAF9] px-2.5 py-1.5 text-[12px] font-mono text-[#141414]"
-                  >
-                    {CURRENCIES.map((code) => (
-                      <option key={code} value={code}>
-                        {CURRENCY_META[code].label} ({CURRENCY_META[code].region})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <span className="text-[12px] text-[#71717A]">Currency</span>
+                <select
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+                  aria-label="Select mobile currency"
+                  className="border border-[#E5E7EB] bg-white px-3 py-1.5 text-[12px] font-mono text-[#111111]"
+                >
+                  {CURRENCIES.map((code) => (
+                    <option key={code} value={code}>
+                      {CURRENCY_META[code].label} ({CURRENCY_META[code].region})
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </motion.div>

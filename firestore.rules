@@ -1,0 +1,286 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Reusable Hardened Primitives ─────────────────────────────────────────
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOrderId(id) {
+      return id is string && id.size() >= 9 && id.size() <= 40 && id.matches('^BS-[A-Z0-9\\-]{6,32}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'waqashasanist@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidItemsSummary(list) {
+      return list is list &&
+        list.size() >= 1 &&
+        list.size() <= 25 &&
+        list[0] is string &&
+        list[0].size() >= 1 &&
+        list[0].size() <= 200;
+    }
+
+    function isValidEventsList(list) {
+      return list is list &&
+        list.size() >= 1 &&
+        list.size() <= 15 &&
+        list[0] is map &&
+        list[0].keys().hasAll(['stage', 'label', 'note', 'timestampIso']) &&
+        list[0].keys().hasOnly(['stage', 'label', 'note', 'timestampIso']) &&
+        list[0].stage is int &&
+        list[0].stage >= 1 &&
+        list[0].stage <= 4 &&
+        list[0].label is string &&
+        list[0].label.size() >= 1 &&
+        list[0].label.size() <= 80 &&
+        list[0].note is string &&
+        list[0].note.size() <= 240 &&
+        list[0].timestampIso is string &&
+        list[0].timestampIso.size() >= 10 &&
+        list[0].timestampIso.size() <= 40;
+    }
+
+    // ── Validation Blueprints (Anti-Update-Gap) ──────────────────────────────
+
+    function isValidOrder(data, pathOrderId) {
+      return data.keys().hasAll([
+          'orderId',
+          'ownerUid',
+          'customerName',
+          'customerEmail',
+          'customerPhone',
+          'shippingAddressLine',
+          'city',
+          'postalCode',
+          'country',
+          'courierLabel',
+          'paymentMethod',
+          'currency',
+          'subtotalPkr',
+          'discountPkr',
+          'shippingPkr',
+          'totalPkr',
+          'itemsCount',
+          'stage',
+          'codConfirmed',
+          'emailSent',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId',
+          'ownerUid',
+          'customerName',
+          'customerEmail',
+          'customerPhone',
+          'shippingAddressLine',
+          'city',
+          'postalCode',
+          'country',
+          'courierLabel',
+          'paymentMethod',
+          'currency',
+          'subtotalPkr',
+          'discountPkr',
+          'shippingPkr',
+          'totalPkr',
+          'itemsCount',
+          'stage',
+          'codConfirmed',
+          'emailSent',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidOrderId(data.orderId) &&
+        data.orderId == pathOrderId &&
+        isValidId(data.ownerUid) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+        data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 160 &&
+        data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 40 &&
+        data.shippingAddressLine is string && data.shippingAddressLine.size() >= 5 && data.shippingAddressLine.size() <= 240 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.postalCode is string && data.postalCode.size() >= 2 && data.postalCode.size() <= 24 &&
+        data.country is string && data.country.size() >= 2 && data.country.size() <= 80 &&
+        data.courierLabel is string && data.courierLabel.size() >= 2 && data.courierLabel.size() <= 120 &&
+        data.paymentMethod in ['cod', 'card', 'wallet'] &&
+        data.currency in ['PKR', 'USD', 'GBP', 'AED', 'CAD'] &&
+        data.subtotalPkr is number && data.subtotalPkr >= 0 && data.subtotalPkr <= 10000000 &&
+        data.discountPkr is number && data.discountPkr >= 0 && data.discountPkr <= 10000000 &&
+        data.shippingPkr is number && data.shippingPkr >= 0 && data.shippingPkr <= 1000000 &&
+        data.totalPkr is number && data.totalPkr >= 0 && data.totalPkr <= 10000000 &&
+        data.itemsCount is int && data.itemsCount >= 1 && data.itemsCount <= 50 &&
+        data.stage is int && data.stage >= 1 && data.stage <= 4 &&
+        data.codConfirmed is bool &&
+        data.emailSent is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderTracking(data, pathOrderId) {
+      return data.keys().hasAll([
+          'orderId',
+          'ownerUid',
+          'customerFirstName',
+          'destinationCityCountry',
+          'courierLabel',
+          'trackingNumber',
+          'etaLabel',
+          'stage',
+          'statusNote',
+          'itemsSummary',
+          'giftWrap',
+          'events',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId',
+          'ownerUid',
+          'customerFirstName',
+          'destinationCityCountry',
+          'courierLabel',
+          'trackingNumber',
+          'etaLabel',
+          'stage',
+          'statusNote',
+          'itemsSummary',
+          'giftWrap',
+          'events',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidOrderId(data.orderId) &&
+        data.orderId == pathOrderId &&
+        isValidId(data.ownerUid) &&
+        data.customerFirstName is string && data.customerFirstName.size() >= 1 && data.customerFirstName.size() <= 60 &&
+        data.destinationCityCountry is string && data.destinationCityCountry.size() >= 3 && data.destinationCityCountry.size() <= 140 &&
+        data.courierLabel is string && data.courierLabel.size() >= 2 && data.courierLabel.size() <= 120 &&
+        data.trackingNumber is string && data.trackingNumber.size() >= 4 && data.trackingNumber.size() <= 64 &&
+        data.etaLabel is string && data.etaLabel.size() >= 2 && data.etaLabel.size() <= 120 &&
+        data.stage is int && data.stage >= 1 && data.stage <= 4 &&
+        data.statusNote is string && data.statusNote.size() <= 240 &&
+        isValidItemsSummary(data.itemsSummary) &&
+        data.giftWrap is bool &&
+        isValidEventsList(data.events) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ── Collection 1: Private Full Orders (PII Isolated) ─────────────────────
+    match /orders/{orderId} {
+      allow get: if isValidOrderId(orderId) && isSignedIn() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+
+      // Zero get()/exists() inside list per Pillar 8 cost optimization
+      allow list: if isVerifiedUser() && (
+        resource.data.ownerUid == request.auth.uid || isBootstrappedAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidOrderId(orderId) &&
+        isValidOrder(incoming(), orderId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().stage in [1, 2] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/orderTracking/$(orderId));
+
+      allow update: if isVerifiedUser() &&
+        isValidOrderId(orderId) &&
+        isValidOrder(incoming(), orderId) &&
+        incoming().orderId == existing().orderId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Verified Brand Studio Admin can advance stage or update fulfillment fields
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'codConfirmed', 'emailSent', 'courierLabel', 'updatedAt'])) ||
+          // Tier 2: Order Owner can only update email/COD confirmation flags before terminal delivery
+          (existing().ownerUid == request.auth.uid &&
+            existing().stage != 4 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['emailSent', 'codConfirmed', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // ── Collection 2: Public Non-PII Live Order Tracking ─────────────────────
+    match /orderTracking/{orderId} {
+      // Exact-ID lookup only (zero PII stored here); collection scraping blocked via list rule
+      allow get: if isValidOrderId(orderId);
+
+      // Zero get()/exists() inside list per Pillar 8 cost optimization
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidOrderId(orderId) &&
+        isValidOrderTracking(incoming(), orderId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().stage in [1, 2] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/orders/$(orderId));
+
+      allow update: if isVerifiedUser() &&
+        isValidOrderId(orderId) &&
+        isValidOrderTracking(incoming(), orderId) &&
+        incoming().orderId == existing().orderId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'stage',
+          'trackingNumber',
+          'etaLabel',
+          'courierLabel',
+          'statusNote',
+          'events',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // ── Collection 3: Admin Role Registry (Out-of-Band Only) ─────────────────
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (
+        request.auth.uid == uid || isAdmin()
+      );
+      allow list, create, update, delete: if false;
+    }
+  }
+}

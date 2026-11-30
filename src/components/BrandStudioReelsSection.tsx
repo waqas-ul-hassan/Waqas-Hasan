@@ -343,44 +343,40 @@ export function BrandStudioReelsSection() {
   return (
     <section
       aria-labelledby="reels-heading"
-      className="py-16 lg:py-22 bg-white border-y border-[#E4E4E7]"
+      className="py-12 lg:py-16 bg-white border-t border-[#E5E7EB]"
     >
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div>
-            <p className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#0F3D2E]">
-              In-Motion Drape Cinema · 9:16 Reels
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0F3D2E]">
+              In-Motion Drape · 9:16 Reels
             </p>
             <h2
               id="reels-heading"
-              className="mt-2 font-serif text-[32px] sm:text-[40px] leading-[1.1] text-[#141414]"
+              className="mt-1 font-sans text-[22px] sm:text-[26px] font-semibold tracking-tight text-[#111111]"
             >
               Brand Studio Shalwar Kameez Reels
             </h2>
           </div>
           <Link
             to="/collections"
-            className="inline-flex items-center gap-1.5 text-[11.5px] font-medium uppercase tracking-[0.16em] text-[#0F3D2E] hover:text-[#16523F]"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.12em] text-[#0F3D2E] hover:underline"
           >
             Explore All Suits
             <ArrowUpRight className="w-4 h-4" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
           {BRAND_STUDIO_REELS.map((reel, idx) => {
             const product = catalog.find((p) => p.slug === reel.productSlug);
             const defaultSize =
               product?.wearType === 'unstitched' ? 'UNSTITCHED' : 'M';
 
             return (
-              <motion.div
+              <div
                 key={reel.id}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.45, delay: idx * 0.06 }}
-                className="group relative flex flex-col border border-[#E4E4E7] bg-[#FAFAF9] overflow-hidden hover:border-[#0F3D2E]/45 transition-colors"
+                className="group relative flex flex-col bg-white"
               >
                 <button
                   type="button"
@@ -392,37 +388,37 @@ export function BrandStudioReelsSection() {
                   <ReelCardMedia reel={reel} />
 
                   <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-                    <span className="px-2.5 py-1 bg-white/95 text-[#0F3D2E] text-[9.5px] font-mono uppercase tracking-[0.16em] border border-[#E4E4E7]">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/90 text-[#111111] text-[10.5px] font-medium">
                       {reel.tag}
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-1 bg-[#141414]/80 text-white text-[10px] font-mono">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/75 text-white text-[10.5px] font-mono">
                       <Play className="w-2.5 h-2.5 fill-current" />
                       {reel.duration}
                     </span>
                   </div>
 
-                  {/* Subtle center cinema play indicator on hover */}
-                  <span className="absolute inset-0 flex items-center justify-center bg-[#141414]/0 group-hover:bg-[#141414]/20 transition-colors">
-                    <span className="w-12 h-12 rounded-full bg-white/90 text-[#0F3D2E] flex items-center justify-center opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all shadow-md">
-                      <Play className="w-5 h-5 fill-current ml-0.5" />
+                  {/* Subtle center play indicator */}
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/15 transition-colors">
+                    <span className="w-11 h-11 rounded-full bg-white/90 text-[#111111] flex items-center justify-center opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all shadow-sm">
+                      <Play className="w-4 h-4 fill-current ml-0.5" />
                     </span>
                   </span>
                 </button>
 
-                <div className="p-4 bg-white flex flex-col justify-between gap-3 flex-1">
+                <div className="pt-3 flex flex-col justify-between gap-2 flex-1">
                   <div>
                     <Link
                       to={`/product/${reel.productSlug}`}
-                      className="font-serif text-[19px] leading-snug text-[#141414] hover:text-[#0F3D2E] transition-colors"
+                      className="text-[14px] font-medium leading-snug text-[#111111] hover:text-[#0F3D2E] transition-colors"
                     >
                       {reel.title}
                     </Link>
-                    <p className="mt-1 text-[12px] text-[#52525B]">{reel.subtitle}</p>
+                    <p className="mt-0.5 text-[12px] text-[#71717A] line-clamp-1">{reel.subtitle}</p>
                   </div>
 
                   {product && (
-                    <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#F4F4F5]">
-                      <span className="font-mono text-[13px] font-medium text-[#141414] tabular-nums">
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-[14px] font-semibold text-[#111111] tabular-nums">
                         {formatMoney(product.pricePkr, currency)}
                       </span>
                       <button
@@ -436,7 +432,7 @@ export function BrandStudioReelsSection() {
                                 : undefined,
                           })
                         }
-                        className="h-8 px-3 bg-[#0F3D2E] text-white text-[10px] font-medium uppercase tracking-[0.14em] hover:bg-[#16523F] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                        className="h-8 px-3 bg-[#0F3D2E] text-white text-[11px] font-medium uppercase tracking-[0.08em] hover:bg-[#16523F] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <ShoppingBag className="w-3 h-3" />
                         Shop Look
@@ -444,7 +440,7 @@ export function BrandStudioReelsSection() {
                     </div>
                   )}
                 </div>
-              </motion.div>
+              </div>
             );
           })}
         </div>

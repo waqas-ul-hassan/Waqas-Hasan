@@ -1,17 +1,36 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import type { User } from 'firebase/auth';
 import {
   Check,
+  ExternalLink,
+  FileSpreadsheet,
+  HardDrive,
   ImagePlus,
+  Loader2,
   Lock,
   LogOut,
   Plus,
+  Radio,
   RotateCcw,
   Save,
   Trash2,
+  Truck,
   Upload,
+  X,
 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
+import {
+  exportOrdersToGoogleSheet,
+  getCurrentGoogleUser,
+  getWorkspaceAccessToken,
+  initGoogleAuth,
+  listDriveImageFiles,
+  signInWithGoogle,
+  signOutGoogle,
+  type DriveFileSummary,
+} from '../lib/workspace/googleWorkspace';
 import { useCatalog } from '../lib/commerce/useCatalog';
 import { useStore } from '../store/useStore';
 import { ASSETS } from '../lib/commerce/catalog';
@@ -24,10 +43,17 @@ import type {
   CategorySlug,
   FabricType,
   OccasionType,
+  OrderTrackingStage,
   PieceType,
   ProductStatusTag,
   WearType,
 } from '../lib/commerce/types';
+import {
+  STAGE_LABELS,
+  subscribeToAdminLiveOrders,
+  updateLiveOrderStage,
+  type LiveOrderTrackingDoc,
+} from '../lib/firebase/firestoreOrders';
 
 const IMAGE_PRESETS = [
   { label: 'Sage Lawn 3-Piece', src: ASSETS.sageLawnSk },
@@ -41,12 +67,148 @@ const IMAGE_PRESETS = [
 export function AdminPage() {
   const catalog = useCatalog();
   const currency = useStore((s) => s.currency);
+  const orders = useStore((s) => s.orders);
   const setProductPrice = useStore((s) => s.setProductPrice);
   const setProductStatus = useStore((s) => s.setProductStatus);
   const addCustomProduct = useStore((s) => s.addCustomProduct);
   const deleteProduct = useStore((s) => s.deleteProduct);
   const resetAdminOverrides = useStore((s) => s.resetAdminOverrides);
   const announcementDismissed = useStore((s) => s.announcementDismissed);
+
+  // Google Workspace Admin Sync (Drive & Sheets)
+  const [googleUser, setGoogleUser] = useState<User | null>(() =>
+    getCurrentGoogleUser()
+  );
+  const [accessToken, setAccessToken] = useState<string | null>(() =>
+    getWorkspaceAccessToken()
+  );
+  const [isWorkspaceAuthLoading, setIsWorkspaceAuthLoading] = useState(false);
+  const [driveFiles, setDriveFiles] = useState<DriveFileSummary[]>([]);
+  const [loadingDrive, setLoadingDrive] = useState(false);
+  const [showExportSheetConfirm, setShowExportSheetConfirm] = useState(false);
+  const [exportingSheet, setExportingSheet] = useState(false);
+  const [exportedSheetUrl, setExportedSheetUrl] = useState<string | null>(null);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+
+  const updateOrder = useStore((s) => s.updateOrder);
+  const [liveCloudOrders, setLiveCloudOrders] = useState<LiveOrderTrackingDoc[]>([]);
+  const [liveDrafts, setLiveDrafts] = useState<
+    Record<
+      string,
+      {
+        stage: OrderTrackingStage;
+        trackingNumber: string;
+        etaLabel: string;
+        statusNote: string;
+      }
+    >
+  >({});
+  const [savingOrderId, setSavingOrderId] = useState<string | null>(null);
+
+  useEffect(() => {
+    return initGoogleAuth(
+      (user, token) => {
+        setGoogleUser(user);
+        setAccessToken(token);
+      },
+      () => {
+        setGoogleUser(null);
+        setAccessToken(null);
+      }
+    );
+  }, []);
+
+  // Subscribe to real-time Firestore live orders when verified Google user is active
+  useEffect(() => {
+    if (!googleUser?.emailVerified) {
+      setLiveCloudOrders([]);
+      return;
+    }
+    const unsub = subscribeToAdminLiveOrders(
+      (items) => setLiveCloudOrders(items),
+      () => setLiveCloudOrders([])
+    );
+    return () => unsub();
+  }, [googleUser]);
+
+  const handlePublishLiveStage = async (docItem: LiveOrderTrackingDoc) => {
+    const draft = liveDrafts[docItem.orderId] ?? {
+      stage: docItem.stage,
+      trackingNumber: docItem.trackingNumber,
+      etaLabel: docItem.etaLabel,
+      statusNote: docItem.statusNote,
+    };
+    setSavingOrderId(docItem.orderId);
+    try {
+      await updateLiveOrderStage(docItem, draft);
+      updateOrder(docItem.orderId, {
+        trackingStage: draft.stage,
+        courierCode: draft.trackingNumber,
+      });
+      flashNotice(
+        `Live status updated for ${docItem.orderId} → ${STAGE_LABELS[draft.stage]}.`
+      );
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : 'Could not update live tracking status.'
+      );
+    } finally {
+      setSavingOrderId(null);
+    }
+  };
+
+  const handleWorkspaceSignIn = async () => {
+    setIsWorkspaceAuthLoading(true);
+    setWorkspaceError(null);
+    try {
+      const res = await signInWithGoogle();
+      setGoogleUser(res.user);
+      setAccessToken(res.accessToken);
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : 'Google sign-in could not be completed.'
+      );
+    } finally {
+      setIsWorkspaceAuthLoading(false);
+    }
+  };
+
+  const handleBrowseDrivePhotos = async () => {
+    if (!accessToken) return;
+    setLoadingDrive(true);
+    setWorkspaceError(null);
+    try {
+      const files = await listDriveImageFiles(accessToken, 8);
+      setDriveFiles(files);
+      flashNotice(`Loaded ${files.length} image file(s) from Google Drive.`);
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : 'Could not load Google Drive files.'
+      );
+    } finally {
+      setLoadingDrive(false);
+    }
+  };
+
+  const handleConfirmSheetExport = async () => {
+    if (!accessToken) return;
+    setExportingSheet(true);
+    setWorkspaceError(null);
+    try {
+      const result = await exportOrdersToGoogleSheet(accessToken, orders);
+      setExportedSheetUrl(result.spreadsheetUrl);
+      setShowExportSheetConfirm(false);
+      flashNotice(
+        `Exported ${result.rowCount} Brand Studio order(s) to Google Sheets.`
+      );
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : 'Could not export to Google Sheets.'
+      );
+    } finally {
+      setExportingSheet(false);
+    }
+  };
 
   const ADMIN_PIN = (import.meta.env.VITE_ADMIN_PIN as string | undefined)?.trim() || '2026';
   const [unlocked, setUnlocked] = useState<boolean>(() => {
@@ -167,12 +329,12 @@ export function AdminPage() {
     flashNotice(`Published “${created.title}” to the storefront!`);
   };
 
-  const headerOffsetClass = announcementDismissed ? 'pt-[72px]' : 'pt-[108px]';
+  const headerOffsetClass = announcementDismissed ? 'pt-[68px]' : 'pt-[100px]';
 
   if (!unlocked) {
     return (
       <div
-        className={`${headerOffsetClass} bg-[#FAFAF9] min-h-screen flex items-center justify-center px-4 py-16`}
+        className={`${headerOffsetClass} bg-white min-h-screen flex items-center justify-center px-4 py-16`}
       >
         <div
           data-testid="admin-pin-gate"
@@ -244,7 +406,7 @@ export function AdminPage() {
   }
 
   return (
-    <div className={`${headerOffsetClass} bg-[#FAFAF9] min-h-screen`}>
+    <div className={`${headerOffsetClass} bg-white min-h-screen`}>
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 py-10 lg:py-14 space-y-10">
         {/* Top Studio Bar */}
         <div className="bg-white border border-[#E4E4E7] p-6 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -297,6 +459,301 @@ export function AdminPage() {
             {savedNotice}
           </div>
         )}
+
+        {/* Google Workspace Sync (Google Sheets Orders Export & Google Drive Photos) */}
+        <section className="bg-white border border-[#E4E4E7] p-6 sm:p-8 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E4E4E7] pb-4">
+            <div>
+              <p className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#0F3D2E]">
+                Google Workspace · Drive &amp; Sheets
+              </p>
+              <h2 className="font-serif text-[24px] text-[#141414]">
+                Orders Spreadsheet &amp; Drive Media Library
+              </h2>
+            </div>
+
+            {googleUser && accessToken ? (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-[12px] font-mono text-[#52525B]">
+                  {googleUser.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowExportSheetConfirm(true)}
+                  className="h-10 px-4 bg-[#0F3D2E] text-white text-[11px] font-medium uppercase tracking-[0.14em] hover:bg-[#16523F] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  Export {orders.length} Order{orders.length === 1 ? '' : 's'} to Sheets
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBrowseDrivePhotos}
+                  disabled={loadingDrive}
+                  className="h-10 px-4 border border-[#0F3D2E] text-[#0F3D2E] text-[11px] font-medium uppercase tracking-[0.14em] hover:bg-[#ECF3F0] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {loadingDrive ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <HardDrive className="w-4 h-4" />
+                  )}
+                  Browse Drive Photos
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOutGoogle();
+                    setGoogleUser(null);
+                    setAccessToken(null);
+                    setDriveFiles([]);
+                  }}
+                  className="h-10 px-3.5 border border-[#E4E4E7] text-[#52525B] text-[11px] uppercase tracking-[0.12em] hover:border-[#141414] cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <GoogleSignInButton
+                onClick={handleWorkspaceSignIn}
+                loading={isWorkspaceAuthLoading}
+                label="Sign in with Google for Drive & Sheets"
+              />
+            )}
+          </div>
+
+          {workspaceError && (
+            <p
+              role="alert"
+              className="text-[12.5px] text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5"
+            >
+              {workspaceError}
+            </p>
+          )}
+
+          {exportedSheetUrl && (
+            <div className="p-3.5 bg-[#ECF3F0] border border-[#0F3D2E]/25 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+              <span className="text-[#0F3D2E] font-medium">
+                Brand Studio Orders spreadsheet created in Google Sheets.
+              </span>
+              <a
+                href={exportedSheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#0F3D2E] underline inline-flex items-center gap-1"
+              >
+                Open Spreadsheet <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
+
+          {driveFiles.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+              {driveFiles.map((file) => (
+                <a
+                  key={file.id}
+                  href={file.webViewLink || `https://drive.google.com/file/d/${file.id}/view`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="border border-[#E5E7EB] bg-white p-2.5 space-y-1.5 hover:border-[#0F3D2E] transition-colors"
+                >
+                  {file.thumbnailLink ? (
+                    <img
+                      src={file.thumbnailLink}
+                      alt={file.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-24 object-cover bg-[#F4F4F5]"
+                    />
+                  ) : (
+                    <div className="w-full h-24 bg-[#F4F4F5] flex items-center justify-center text-[#71717A] text-[11px] font-mono">
+                      Drive Image
+                    </div>
+                  )}
+                  <p className="text-[11.5px] text-[#111111] truncate">{file.name}</p>
+                </a>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Real-Time Live Order Dispatch & Tracking Manager */}
+        <section className="bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E5E7EB] pb-4">
+            <div>
+              <p className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#0F3D2E] flex items-center gap-1.5">
+                <Radio className="w-3.5 h-3.5" />
+                Live Dispatch Control · Real-Time Customer Tracking
+              </p>
+              <h2 className="font-serif text-[24px] text-[#111111]">
+                Live Orders ({liveCloudOrders.length > 0 ? liveCloudOrders.length : orders.length})
+              </h2>
+            </div>
+            <Link
+              to="/track-order"
+              className="h-9 px-4 border border-[#0F3D2E] text-[#0F3D2E] text-[10.5px] font-medium uppercase tracking-[0.14em] hover:bg-[#ECF3F0] inline-flex items-center gap-1.5 self-start md:self-auto"
+            >
+              <Truck className="w-3.5 h-3.5" />
+              Open Customer Tracker
+            </Link>
+          </div>
+
+          {liveCloudOrders.length > 0 ? (
+            <div className="divide-y divide-[#E5E7EB]">
+              {liveCloudOrders.map((docItem) => {
+                const draft = liveDrafts[docItem.orderId] ?? {
+                  stage: docItem.stage,
+                  trackingNumber: docItem.trackingNumber,
+                  etaLabel: docItem.etaLabel,
+                  statusNote: docItem.statusNote,
+                };
+                return (
+                  <div
+                    key={docItem.orderId}
+                    className="py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center"
+                  >
+                    <div className="lg:col-span-4 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[13px] font-semibold text-[#111111]">
+                          {docItem.orderId}
+                        </span>
+                        <span className="px-2 py-0.5 bg-[#ECF3F0] text-[#0F3D2E] text-[9.5px] font-mono uppercase">
+                          Cloud Live
+                        </span>
+                      </div>
+                      <p className="text-[12.5px] text-[#52525B]">
+                        {docItem.customerFirstName} · {docItem.destinationCityCountry}
+                      </p>
+                      <Link
+                        to={`/track-order?q=${encodeURIComponent(docItem.orderId)}`}
+                        className="text-[11px] font-mono text-[#0F3D2E] underline"
+                      >
+                        View Live Tracker →
+                      </Link>
+                    </div>
+
+                    <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <select
+                        aria-label={`Stage for ${docItem.orderId}`}
+                        value={draft.stage}
+                        onChange={(e) =>
+                          setLiveDrafts((prev) => ({
+                            ...prev,
+                            [docItem.orderId]: {
+                              ...draft,
+                              stage: Number(e.target.value) as OrderTrackingStage,
+                            },
+                          }))
+                        }
+                        className="h-9 px-2 bg-white border border-[#E5E7EB] text-[11.5px] font-mono text-[#111111]"
+                      >
+                        <option value={1}>1 · Confirmed</option>
+                        <option value={2}>2 · Tailoring / Packing</option>
+                        <option value={3}>3 · Dispatched</option>
+                        <option value={4}>4 · Delivered</option>
+                      </select>
+
+                      <input
+                        type="text"
+                        aria-label={`AWB tracking number for ${docItem.orderId}`}
+                        value={draft.trackingNumber}
+                        onChange={(e) =>
+                          setLiveDrafts((prev) => ({
+                            ...prev,
+                            [docItem.orderId]: {
+                              ...draft,
+                              trackingNumber: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="AWB / Courier Code"
+                        className="h-9 px-2.5 bg-white border border-[#E5E7EB] font-mono text-[11.5px] text-[#111111]"
+                      />
+
+                      <input
+                        type="text"
+                        aria-label={`Live dispatch note for ${docItem.orderId}`}
+                        value={draft.statusNote}
+                        onChange={(e) =>
+                          setLiveDrafts((prev) => ({
+                            ...prev,
+                            [docItem.orderId]: {
+                              ...draft,
+                              statusNote: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="Dispatch status note"
+                        className="h-9 px-2.5 bg-white border border-[#E5E7EB] text-[11.5px] text-[#111111]"
+                      />
+                    </div>
+
+                    <div className="lg:col-span-2 flex justify-end">
+                      <button
+                        type="button"
+                        disabled={savingOrderId === docItem.orderId}
+                        onClick={() => handlePublishLiveStage(docItem)}
+                        className="h-9 px-3.5 bg-[#0F3D2E] text-white text-[10.5px] font-medium uppercase tracking-[0.12em] hover:bg-[#16523F] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        {savingOrderId === docItem.orderId ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Save className="w-3.5 h-3.5" />
+                        )}
+                        Push Live
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : orders.length > 0 ? (
+            <div className="divide-y divide-[#E5E7EB]">
+              {orders.map((ord) => (
+                <div
+                  key={ord.id}
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div>
+                    <p className="font-mono text-[13px] font-semibold text-[#111111]">
+                      {ord.id}
+                    </p>
+                    <p className="text-[12px] text-[#52525B]">
+                      {ord.shippingAddress.firstName} {ord.shippingAddress.lastName} ·{' '}
+                      {ord.shippingAddress.city}, {ord.shippingAddress.country} ·{' '}
+                      {formatMoney(ord.totalPkr, ord.currency)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label={`Local stage for ${ord.id}`}
+                      value={ord.trackingStage ?? 1}
+                      onChange={(e) => {
+                        const stage = Number(e.target.value) as OrderTrackingStage;
+                        updateOrder(ord.id, { trackingStage: stage });
+                        flashNotice(`Updated ${ord.id} → ${STAGE_LABELS[stage]}.`);
+                      }}
+                      className="h-9 px-2.5 bg-white border border-[#E5E7EB] text-[11.5px] font-mono text-[#111111]"
+                    >
+                      <option value={1}>1 · Confirmed</option>
+                      <option value={2}>2 · Tailoring / Packing</option>
+                      <option value={3}>3 · Dispatched</option>
+                      <option value={4}>4 · Delivered</option>
+                    </select>
+                    <Link
+                      to={`/track-order?q=${encodeURIComponent(ord.id)}`}
+                      className="h-9 px-3 border border-[#E5E7EB] text-[10.5px] font-mono uppercase tracking-[0.12em] text-[#111111] hover:border-[#0F3D2E] hover:text-[#0F3D2E] inline-flex items-center"
+                    >
+                      Track →
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[13px] text-[#52525B]">
+              Orders placed at checkout will appear here automatically for real-time stage
+              updates and live customer tracking.
+            </p>
+          )}
+        </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Upload New Shalwar Kameez Form */}
@@ -637,6 +1094,56 @@ export function AdminPage() {
           </section>
         </div>
       </div>
+
+      {/* Explicit Confirmation Modal before creating a Google Sheet */}
+      {showExportSheetConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-[#141414]/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white border border-[#E4E4E7] shadow-2xl p-6 space-y-5">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E4E4E7] pb-3">
+              <h2 className="font-serif text-[22px] text-[#141414]">
+                Export Orders to Google Sheets
+              </h2>
+              <button
+                type="button"
+                aria-label="Close export confirmation"
+                onClick={() => setShowExportSheetConfirm(false)}
+                disabled={exportingSheet}
+                className="w-8 h-8 border border-[#E4E4E7] text-[#52525B] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-[13.5px] text-[#52525B] leading-relaxed">
+              Create a new Google Sheets spreadsheet in your Google account with{' '}
+              <strong className="text-[#141414]">{orders.length}</strong> Brand Studio
+              order row(s)?
+            </p>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowExportSheetConfirm(false)}
+                disabled={exportingSheet}
+                className="h-10 px-4 border border-[#E4E4E7] text-[#52525B] text-[11px] font-medium uppercase tracking-[0.14em] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSheetExport}
+                disabled={exportingSheet}
+                className="h-10 px-5 bg-[#0F3D2E] text-white text-[11px] font-medium uppercase tracking-[0.14em] hover:bg-[#16523F] inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                {exportingSheet && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Confirm Export
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
